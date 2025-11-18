@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" /><title>Fabrication Sequence — Drag & Reorder Quiz</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#38bdf8;--success:#16a34a}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Arial}
+    body{display:flex;align-items:flex-start;justify-content:center;background:#071228;color:#e6eef6;padding:12px;overflow-y:auto}
+    .app{width:100%;max-width:600px;background:rgba(255,255,255,0.03);border-radius:12px;padding:14px;box-shadow:0 6px 30px rgba(2,6,23,0.6);position:relative;margin-top:24px}
+    h1{margin:0 0 8px;font-size:18px;line-height:1.3;word-break:break-word}
+    p.lead{margin:0 0 16px;color:#9fb6cf;font-size:14px;line-height:1.4;word-break:break-word}
+    .controls{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.1);color:#dbeefc;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button:hover{border-color:var(--accent);transform:translateY(-1px)}
+    .list{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:10px}
+    .item{background:linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03));border:1px solid rgba(255,255,255,0.06);padding:16px;border-radius:10px;display:flex;align-items:flex-start;gap:12px;cursor:grab;transition:transform .15s ease,border .15s ease,box-shadow .15s ease;font-size:15px}
+    .item.dragging{opacity:0.7;transform:scale(1.03);box-shadow:0 8px 22px rgba(0,0,0,0.35);border-color:var(--accent)}
+    .item.placeholder{border:2px dashed var(--accent);background:rgba(56,189,248,0.1);height:48px;transition:height .15s ease}
+    .content{flex:1;line-height:1.3}
+    .success{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,0.85);border-radius:12px;opacity:0;pointer-events:none;transform:scale(0.96);transition:all .35s ease}
+    .success.show{opacity:1;pointer-events:auto;transform:scale(1)}
+    .check{width:120px;height:120px;border-radius:999px;background:linear-gradient(180deg,var(--success),#4ade80);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 40px rgba(16,185,129,0.25)}
+    .success p{color:white;margin-top:12px;font-weight:600;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-labelledby="title">
+    <h1 id="title">Lithography fabrication steps</h1>
+    <p class="lead">Drag the boxes into the correct order.</p>
+    <div class="controls">
+      <button id="shuffleBtn">Shuffle</button>
+      <div style="flex:1"></div>
+      <div style="font-size:13px;color:#9fb6cf">Progress: <span id="progress">0/9</span></div>
+    </div>
+    <div id="list" class="list"></div>
+    <div id="success" class="success">
+      <div>
+        <div class="check"><svg viewBox="0 0 24 24"><path fill="white" d="M9.00039 16.17L4.83039 12.0L3.41039 13.41L9.00039 19.0L21.0004 7.0L19.5904 5.59L9.00039 16.17Z"/></svg></div>
+        <p>Perfect — sequence correct!<br><small>(click to continue)</small></p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const statements = [
+      'A pure, single-crystal (silicon) wafer is sawed out of an ingot and prepared by polishing, cleaning, oxidation, etc.',
+      'Photoresist layer is applied on the wafer',
+      'Photomask is placed between the wafer and the radiation source',
+      'The photoresist is exposed to an appropriate dose of irradiation',
+      'The exposed areas of the resist are removed using a “developing” solvent',
+      'Areas unprotected by photoresist are etched',
+      'Impurities are added (doping) to the etched areas',
+      'The photoresist is removed and a fresh layer applied to begin the next cycle',
+      'Wafers are cut, tested, assembled, and packaged'
+    ];
+    const list = document.getElementById('list');
+    const progress = document.getElementById('progress');
+    const success = document.getElementById('success');
+    function createItem(text, idx){
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.setAttribute('draggable','true');
+      el.setAttribute('data-index', idx);
+      el.innerHTML = `<div class="content">${text}</div>`;
+      el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', idx); el.classList.add('dragging'); placeholder.style.height = el.offsetHeight + 'px'; });
+      el.addEventListener('dragend', () => el.classList.remove('dragging'));
+      return el;
+    }
+    const placeholder = document.createElement('div');
+    placeholder.className = 'placeholder';
+    list.addEventListener('dragover', e => {
+      e.preventDefault();
+      const after = getDragAfterElement(list, e.clientY);
+      if(after == null) list.appendChild(placeholder);
+      else list.insertBefore(placeholder, after);
+    });
+    list.addEventListener('drop', e => {
+      e.preventDefault();
+      const from = document.querySelector('.dragging');
+      list.insertBefore(from, placeholder);
+      placeholder.remove();
+      updateProgress();
+    });
+    function getDragAfterElement(container, y){
+      const els = [...container.querySelectorAll('.item:not(.dragging)')];
+      return els.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closest.offset) return {offset, element: child};
+        else return closest;
+      }, {offset: Number.NEGATIVE_INFINITY}).element;
+    }
+    function render(order){
+      list.innerHTML = '';
+      order.forEach(i => list.appendChild(createItem(statements[i], i)));
+      updateProgress();
+    }
+    function shuffle(arr){ return arr.map(i=>i).sort(() => Math.random() - 0.5); }
+    function updateProgress(){
+      const children = [...list.children];
+      let count = 0;
+      children.forEach((c,i)=>{ if(Number(c.getAttribute('data-index')) === i) count++; });
+      progress.textContent = `${count}/${children.length}`;
+      if(count === children.length) success.classList.add('show');
+    }
+    success.addEventListener('click', ()=> success.classList.remove('show'));
+    document.getElementById('shuffleBtn').onclick = ()=> render(shuffle([...statements.keys()]));
+    render(shuffle([...statements.keys()]));
+  </script>
+</body>
+</html>
